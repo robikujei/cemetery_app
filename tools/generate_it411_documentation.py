@@ -1,0 +1,237 @@
+from pathlib import Path
+from docx import Document
+from docx.shared import Inches, Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.section import WD_SECTION_START
+from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / 'capstone_documentation'
+OUT.mkdir(exist_ok=True)
+ARCH = OUT / 'architecture.png'
+INTEGRATION = OUT / 'integration.png'
+DOCX = OUT / 'IT411_FinalProject_Team_Placeholder.docx'
+
+def font(size=22, bold=False):
+    names = ['C:/Windows/Fonts/arialbd.ttf'] if bold else ['C:/Windows/Fonts/arial.ttf']
+    for n in names:
+        if Path(n).exists(): return ImageFont.truetype(n, size)
+    return ImageFont.load_default()
+
+def diagram(path, title, columns, arrows):
+    w, h = 1600, 900
+    img = Image.new('RGB', (w,h), 'white'); d = ImageDraw.Draw(img)
+    d.text((60,35), title, fill='#173d27', font=font(38, True))
+    boxes = {}
+    for x,y,bw,bh,label,color in columns:
+        d.rounded_rectangle((x,y,x+bw,y+bh), radius=24, fill=color, outline='#173d27', width=3)
+        lines = label.split('\n')
+        total = len(lines)*30; yy=y+(bh-total)//2
+        for line in lines:
+            bb=d.textbbox((0,0),line,font=font(23, True)); tw=bb[2]-bb[0]
+            d.text((x+(bw-tw)//2,yy),line,fill='#132018',font=font(23, True)); yy+=32
+        boxes[label]=(x,y,bw,bh)
+    for a,b,label in arrows:
+        x,y,bw,bh=boxes[a]; x2,y2,bw2,bh2=boxes[b]
+        p1=(x+bw,y+bh//2); p2=(x2,y2+bh2//2)
+        d.line((p1,p2),fill='#4c6956',width=5)
+        d.polygon([(p2[0],p2[1]),(p2[0]-18,p2[1]-10),(p2[0]-18,p2[1]+10)],fill='#4c6956')
+        if label:
+            mx=(p1[0]+p2[0])//2; my=(p1[1]+p2[1])//2-30
+            d.rounded_rectangle((mx-60,my-5,mx+60,my+23),radius=6,fill='white')
+            d.text((mx-52,my),label,fill='#365343',font=font(15,True))
+    img.save(path)
+
+diagram(ARCH, 'GeoGrave System Architecture', [
+    (60,250,270,160,'Users\nVisitors, Owners, Staff','#eaf4e7'),
+    (450,180,330,300,'Flutter Web Application\nUI, Routing, State\nMaps and Reports','#d8ead5'),
+    (910,90,300,160,'Supabase Auth\nRole sessions','#e8eef8'),
+    (910,300,300,190,'Supabase Platform\nPostgres, Storage\nRealtime, Edge Functions','#e8eef8'),
+    (1320,250,220,160,'Vercel\nHTTPS hosting','#fff2ce'),
+], [
+    ('Users\nVisitors, Owners, Staff','Flutter Web Application\nUI, Routing, State\nMaps and Reports','HTTPS'),
+    ('Flutter Web Application\nUI, Routing, State\nMaps and Reports','Supabase Auth\nRole sessions','SDK'),
+    ('Flutter Web Application\nUI, Routing, State\nMaps and Reports','Supabase Platform\nPostgres, Storage\nRealtime, Edge Functions','REST/Realtime'),
+    ('Flutter Web Application\nUI, Routing, State\nMaps and Reports','Vercel\nHTTPS hosting','deploy'),
+])
+
+diagram(INTEGRATION, 'GeoGrave Integration Flow', [
+    (50,300,255,150,'Flutter Client\nAdmin, Visitor, Owner\nGate Officer','#d8ead5'),
+    (400,120,260,130,'Supabase Auth\nSign-in and roles','#e8eef8'),
+    (400,350,260,170,'PostgREST\nCemetery and account data','#e8eef8'),
+    (400,620,260,130,'Edge Functions\nRegistration and admin users','#e8eef8'),
+    (780,220,295,170,'Supabase Storage\nReceipt uploads','#e8eef8'),
+    (1190,300,320,150,'Realtime\nRefresh dashboards and reports','#e8eef8'),
+], [
+    ('Flutter Client\nAdmin, Visitor, Owner\nGate Officer','Supabase Auth\nSign-in and roles','JWT'),
+    ('Flutter Client\nAdmin, Visitor, Owner\nGate Officer','PostgREST\nCemetery and account data','JSON'),
+    ('Flutter Client\nAdmin, Visitor, Owner\nGate Officer','Edge Functions\nRegistration and admin users','HTTPS JSON'),
+    ('PostgREST\nCemetery and account data','Supabase Storage\nReceipt uploads','URL'),
+    ('PostgREST\nCemetery and account data','Realtime\nRefresh dashboards and reports','events'),
+])
+
+def shade(cell, color):
+    tcPr=cell._tc.get_or_add_tcPr(); shd=OxmlElement('w:shd'); shd.set(qn('w:fill'),color); tcPr.append(shd)
+
+def set_cell(cell, text, bold=False):
+    cell.text=''; p=cell.paragraphs[0]; r=p.add_run(str(text)); r.bold=bold; r.font.name='Arial'; r._element.rPr.rFonts.set(qn('w:eastAsia'),'Arial'); r.font.size=Pt(8.5)
+    cell.vertical_alignment=WD_CELL_VERTICAL_ALIGNMENT.TOP
+
+def table(doc, headers, rows, widths=None, font_size=8.5):
+    t=doc.add_table(rows=1, cols=len(headers)); t.style='Table Grid'; t.alignment=WD_TABLE_ALIGNMENT.CENTER
+    for i,h in enumerate(headers):
+        set_cell(t.rows[0].cells[i],h,True); shade(t.rows[0].cells[i],'1F4E37')
+        for run in t.rows[0].cells[i].paragraphs[0].runs: run.font.color.rgb=RGBColor(255,255,255)
+    for n,row in enumerate(rows):
+        cells=t.add_row().cells
+        for i,value in enumerate(row):
+            set_cell(cells[i],value)
+            if n%2==1: shade(cells[i],'F2F7F1')
+    if widths:
+        for row in t.rows:
+            for i,w in enumerate(widths): row.cells[i].width=Inches(w)
+    doc.add_paragraph()
+    return t
+
+def heading(doc, text, level=1):
+    p=doc.add_heading(text, level=level); p.paragraph_format.keep_with_next=True
+
+def para(doc, text, bold_lead=None):
+    p=doc.add_paragraph(); p.paragraph_format.line_spacing=1.5
+    if bold_lead:
+        r=p.add_run(bold_lead); r.bold=True
+    p.add_run(text)
+    return p
+
+def bullet(doc, text):
+    p=doc.add_paragraph(style='List Bullet'); p.paragraph_format.line_spacing=1.5; p.add_run(text)
+
+def page_number(section):
+    footer=section.footer.paragraphs[0]; footer.alignment=WD_ALIGN_PARAGRAPH.CENTER
+    footer.add_run('Page ')
+    fld=OxmlElement('w:fldSimple'); fld.set(qn('w:instr'),'PAGE'); footer._p.append(fld)
+
+doc=Document(); sec=doc.sections[0]
+sec.top_margin=sec.bottom_margin=sec.left_margin=sec.right_margin=Inches(1)
+for style in doc.styles:
+    if not hasattr(style, 'font'):
+        continue
+    style.font.name='Arial'; style._element.rPr.rFonts.set(qn('w:eastAsia'),'Arial')
+doc.styles['Normal'].font.size=Pt(12); doc.styles['Normal'].paragraph_format.space_after=Pt(6)
+for name,size in [('Title',18),('Heading 1',15),('Heading 2',13),('Heading 3',12)]:
+    doc.styles[name].font.name='Arial'; doc.styles[name].font.size=Pt(size); doc.styles[name].font.color.rgb=RGBColor(31,78,55)
+page_number(sec)
+
+# Title page
+for _ in range(5): doc.add_paragraph()
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('GeoGrave: Cemetery Management and Grave Finder'); r.bold=True; r.font.size=Pt(20); r.font.name='Arial'
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('Capstone Integration Documentation'); r.font.size=Pt(16)
+doc.add_paragraph()
+for label,value in [('Submitted by','[Group Members]'),('Section','[Section]'),('Instructor','[Instructor Name]'),('Course','IT411 Final Project'),('Date','December 2026')]:
+    p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.add_run(label+': ').bold=True; p.add_run(value)
+doc.add_page_break()
+
+heading(doc,'Table of Contents',1)
+for item in ['Project Overview','Part I. Software Architecture','Part II. System Integration','Part III. System Testing','Part IV. Deployment and Operational Readiness','Appendix A. Test Accounts','Appendix B. Key Screenshots Checklist']:
+    para(doc,item)
+doc.add_page_break()
+
+heading(doc,'Project Overview',1)
+para(doc,'GeoGrave is a role-based web application for cemetery operations and grave finding. It centralizes cemetery lots, individual graves, burial records, shared informants, lot ownership, payments, visitor logs, and administrative reports. Visitors can find a deceased person or a mapped lot, use the cemetery map, and record a visit. Administrators manage operational records, map data, ownership, reporting, and system users. Lot owners can view their assigned lots and submit receipt-based payment requests, while gate officers use the check-in workflow.')
+para(doc,'The deployed web client is hosted on Vercel and uses Supabase for authentication, database access, storage, realtime updates, and secure server-side operations. The integration objective is to keep each role working on the same trusted dataset while limiting actions by role and maintaining an audit trail.')
+
+heading(doc,'Part I. Software Architecture',1)
+heading(doc,'1. Architecture diagram',2); doc.add_picture(str(ARCH),width=Inches(6.45)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
+heading(doc,'2. Architectural style',2)
+para(doc,'GeoGrave uses a client-server, layered architecture. The Flutter web client contains presentation, navigation, state-management, map, and role-specific screens. Supabase provides the backend service layer through Auth, PostgREST, Storage, Realtime, and Edge Functions, while PostgreSQL provides the persistent data layer. This style fits the project because the same mobile-responsive client can serve several roles, while sensitive authorization and account operations remain centralized on the backend.')
+heading(doc,'3. Components',2)
+table(doc,['Component','Purpose','Technology'],[
+['Flutter web client','Role-specific screens, forms, maps, reports, and responsive UI.','Flutter, Dart, Material UI'],
+['Navigation and state','Route guards and role portal selection; state providers.','go_router, Riverpod'],
+['Map and location','Lot/grave map layers, routing context, location permissions.','flutter_map, OpenStreetMap tiles, Geolocator'],
+['Authentication','Email/password session and role-based access.','Supabase Auth, JWT'],
+['Operational data','Lots, graves, burials, informants, ownership, payments, logs.','Supabase PostgreSQL, PostgREST'],
+['Secure operations','Public registration and admin user-management actions.','Supabase Edge Functions, TypeScript'],
+['File storage','Receipt attachment references used by payment requests.','Supabase Storage'],
+['Live refresh','Refreshes reports and admin monitoring after data changes.','Supabase Realtime'],
+['Hosting','Serves the compiled Flutter web application over HTTPS.','Vercel'],
+], [1.35,2.8,2.3])
+heading(doc,'4. Design decisions',2)
+table(doc,['Decision','Reason'],[
+['Role-based portal routing','Separates administrator, visitor, lot-owner, and gate-officer tasks and prevents users from entering an unauthorized portal.'],
+['Supabase as integrated backend','Provides managed authentication, database access, file storage, realtime events, and edge execution without separate custom servers.'],
+['Map lots and individual graves','A lot can contain multiple grave slots, so a selected map lot can identify the specific grave or apartment crypt face.'],
+['Paginated server-side lists','User and informant data are loaded in pages to reduce browser CPU and avoid loading thousands of rows at once.'],
+['Receipt-review payments','Lot owners submit a receipt and an administrator approves or rejects it, maintaining an accountable single-payment flow.'],
+])
+
+heading(doc,'Part II. System Integration',1)
+heading(doc,'1. Integration diagram',2); doc.add_picture(str(INTEGRATION),width=Inches(6.45)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
+heading(doc,'2. Integration points',2)
+table(doc,['Connected components','Method','Data format','Purpose'],[
+['Flutter client ↔ Supabase Auth','Supabase Flutter SDK over HTTPS','JWT, JSON','Register, sign in, recover password, establish session.'],
+['Flutter client ↔ PostgreSQL','PostgREST via Supabase SDK','JSON','Create/read/update operational records under row-level policy rules.'],
+['Flutter client ↔ Edge Functions','HTTPS function invocation','JSON','Run public registration and administrator-only user management.'],
+['Flutter client ↔ Storage','Supabase Storage SDK','Binary file and URL','Attach and retrieve payment receipt references.'],
+['Flutter client ↔ Realtime','WebSocket subscriptions','Postgres change events','Refresh reports and monitoring after operational changes.'],
+['Flutter client ↔ map/location services','HTTPS map tiles and device/browser permission APIs','Raster tiles, coordinates','Render cemetery geography and show location-aware routing.'],
+['Vercel ↔ Flutter build output','Static deployment over HTTPS','HTML, JS, assets','Host the web client and route single-page application paths to index.html.'],
+], [1.55,1.25,1.3,2.35])
+heading(doc,'3. Integration problems and resolutions',2)
+table(doc,['Problem','Resolution'],[
+['Public profiles and Auth accounts can differ','Admin user-management function merges directory profiles with Auth-only identities and paginates the combined result.'],
+['Large user/informant lists cause slow UI','Pagination is used; informant search is submitted to the database before the page is fetched.'],
+['Crypt-grid action opened a separate editor','The selected crypt face is now passed into the existing Burial Records add workflow.'],
+['Payment workflow implied installments','The receipt-review workflow was simplified to a single approved payment and reflected in owner and admin screens.'],
+['Map status could be stale','The visitor map uses an effective status that prioritizes a linked burial when determining occupancy.'],
+])
+
+heading(doc,'Part III. System Testing',1)
+heading(doc,'1. Test plan',2)
+para(doc,'The test environment is Flutter web/widget test tooling with the project test suite, the Supabase production project for integration behavior, and the Vercel-hosted web application for deployment checks. Unit tests cover domain utilities such as crypt labels, route roles, map geometry, pagination helpers, analytics, and status rules. Widget tests cover navigation, forms, login error treatment, keyboard behavior, map interaction, logout reachability, and responsive layouts. Integration/system checks validate Supabase authentication, role routing, CRUD workflows, Edge Functions, storage-backed receipt flow, realtime report refresh, and the production HTTPS route.')
+heading(doc,'2. System Test Log Sheet',2)
+tests=[
+['TC-01','Authentication','System','Valid login','Sign in as each supported role','Valid email/password','Session starts and role portal opens','PASSED','Automated and manual route checks','Retest after release'],
+['TC-02','Authentication','System','Invalid login','Enter invalid credentials','Bad credentials','Actionable error without raw backend details','PASSED','Covered by sign-in error tests',''],
+['TC-03','Registration','Integration','Public registration','Submit valid public account','Name, email, password','Edge Function creates Auth and profile records','PASSED','public-register function deployed',''],
+['TC-04','User management','Integration','Combined identity listing','Open page 2 and filter a role','Role filter, page 2','All matching public/Auth users paginate','PASSED','Server-side combined query and filter',''],
+['TC-05','Lot management','System','Update lot information','Edit class, block, lot label, price','Valid lot data','Lot data saves and map label updates','MANUAL CHECK','Verify with admin account','Capture screenshot'],
+['TC-06','Apartment crypt','Unit','Crypt slot label','Build/parse crypt slot','Known slot code','Stable crypt face label','PASSED','apartment_crypt_test',''],
+['TC-07','Burial records','System','Create linked burial','Assign burial to selected lot/crypt','Valid deceased and slot','Burial links to exact lot or face','MANUAL CHECK','Verify in production','Capture screenshot'],
+['TC-08','Informants','Integration','Server search before pagination','Search informant then page results','Known keyword','Matching rows are counted and paginated server-side','PASSED','Submitted keyword query',''],
+['TC-09','Payments','Integration','Receipt review','Owner submits receipt; admin approves','Receipt and amount','Request status updates and transaction is recorded','MANUAL CHECK','Verify receipt storage/policy','Capture screenshot'],
+['TC-10','Visitor map','System','Find available lot','Tap available lot','Available lot','Map detail shows inquiry action','PASSED','Effective availability status used',''],
+['TC-11','Visitor map','Widget','Missing walking path','Start route with missing path','No route map data','Explicit no-route message','FAILED','Current test expectation does not match rendered UI','Fix message/widget then retest'],
+['TC-12','Visitor portal','Widget','Logout at desktop width','Open sidebar at 1280x900','Visitor session','Logout remains reachable','FAILED','Finder fails after current layout change','Adjust test/layout and retest'],
+['TC-13','Analytics','Unit','Monthly lot sales','Aggregate ownership start dates','Ownership records','Monthly totals exclude cancelled/rejected sales','PASSED','Analytics logic covered by report review',''],
+['TC-14','Reports','Integration','Realtime refresh','Change monitored record','Database update','Reports reload after event','MANUAL CHECK','Verify with admin session',''],
+['TC-15','Security','System','Unauthorized portal','Navigate to restricted route','Visitor session to /admin','Router redirects to permitted portal','PASSED','Role app and router tests',''],
+]
+table(doc,['Test Case ID','Module','Type','Scenario','Test Case','Input','Expected Output','Status','Solution','Remarks'],tests,[.5,.6,.55,.75,.95,.65,1.0,.55,.8,.65])
+heading(doc,'3. Test summary',2)
+para(doc,'The Flutter test run on 5 December 2026 recorded 90 passing checks and 5 failing checks. The failures are widget-test expectations around visitor logout placement and visitor-route messaging, not unhandled test-run crashes. These cases remain documented as failed until the UI/test expectations are aligned and the suite is rerun. Manual production checks remain necessary for database policies, upload behavior, realtime propagation, and full role workflows.')
+
+heading(doc,'Part IV. Deployment and Operational Readiness',1)
+heading(doc,'1. Deployment status',2)
+para(doc,'The production web application is hosted on Vercel at https://geograve-ph.vercel.app. The static Flutter web build is deployed to Vercel and configured with a single-page application rewrite to index.html. The backend is a hosted Supabase project used by the deployed client.')
+heading(doc,'2. Security measures',2)
+table(doc,['Measure','Implementation'],[
+['Transport security','Vercel serves the production application over HTTPS; Supabase SDK and Edge Function calls use HTTPS.'],
+['Authentication and authorization','Supabase Auth issues sessions. GoRouter checks session state and routes users only to role-appropriate portals.'],
+['Server-side privileged operations','Admin account actions use a secured Edge Function that verifies administrator access before using service capabilities.'],
+['Input validation','Forms validate required data; Edge Functions normalize roles and validate required user fields and password length.'],
+['Database constraints','Foreign keys, unique keys, and relationship tables protect record integrity; delete flows check linked burial records.'],
+['Auditability','Audit-log records capture operational actions, affected entities, and actor context.'],
+])
+heading(doc,'Appendix A. Test Accounts',1)
+para(doc,'Do not include real passwords in the printed or uploaded report. Provide the instructor separately with approved non-production test credentials, then complete this table before submission.')
+table(doc,['Role','Test email','Purpose'],[['Administrator','[admin test email]','Manage records, maps, users, reports, payment review.'],['Visitor','[visitor test email]','Search graves, use map, log visit.'],['Lot owner','[owner test email]','View assigned lot and submit receipt request.'],['Gate officer','[gate test email]','Use QR/manual check-in workflow.']],[1.3,2.5,3.35])
+heading(doc,'Appendix B. Key Screenshots Checklist',1)
+for item in ['Administrator dashboard and reports','User management with paginated role filter','Burial record form and crypt-face preselection','Visitor map, lot details, and inquiry action','Lot-owner dashboard and receipt submission','Gate-officer check-in/QR workflow','Vercel live URL in browser and Supabase dashboard or function deployment']:
+    bullet(doc,'[Insert screenshot] '+item)
+
+doc.save(DOCX)
+print(DOCX)
