@@ -135,7 +135,7 @@ for label,value in [('Submitted by','[Group Members]'),('Section','[Section]'),(
 doc.add_page_break()
 
 heading(doc,'Table of Contents',1)
-for item in ['Project Overview','Part I. Software Architecture','Part II. System Integration','Part III. System Testing','Part IV. Deployment and Operational Readiness','Appendix A. Test Accounts','Appendix B. Key Screenshots Checklist']:
+for item in ['Project Overview','Part I. Software Architecture','Part II. System Integration','Part III. System Testing','Part IV. Deployment and Operational Readiness','Appendix A. Test Accounts','Appendix B. Key Screenshots Checklist','Appendix C. Test Evidence and Repeat Procedure']:
     para(doc,item)
 doc.add_page_break()
 
@@ -167,6 +167,30 @@ table(doc,['Decision','Reason'],[
 ['Paginated server-side lists','User and informant data are loaded in pages to reduce browser CPU and avoid loading thousands of rows at once.'],
 ['Receipt-review payments','Lot owners submit a receipt and an administrator approves or rejects it, maintaining an accountable single-payment flow.'],
 ])
+heading(doc,'5. Architectural views and scenarios',2)
+table(doc,['View','What it shows in GeoGrave'],[
+['Logical','Four roles use a shared operational model: accounts, lots, graves, burial records, informants, ownerships, payments, visitor logs, reports, and audit records.'],
+['Process','A visitor searches or scans a grave, the client retrieves matching operational data, and a check-in/log record is written. A payment request follows owner upload, admin review, and transaction recording.'],
+['Development','The Flutter application is organized by screens, services, utilities, widgets, providers, and tests. Supabase functions isolate elevated account operations.'],
+['Physical','A browser loads the Flutter web bundle from Vercel and connects over HTTPS to the hosted Supabase project.'],
+['Scenarios','Role sign-in, visitor grave finding, crypt-face assignment, lot purchase/payment review, user management, reporting, and gate check-in tie the views together.'],
+])
+heading(doc,'6. Quality attributes and trade-offs',2)
+table(doc,['Quality attribute','Decision and trade-off'],[
+['Security and privacy','Use managed Auth, role routing, database constraints, protected Edge Functions, and audit records. This relies on correct Supabase policy/function configuration and secure environment administration.'],
+['Usability','Use dedicated portals and shared UI patterns for each role. Role-specific navigation reduces cognitive load but requires route and sidebar tests for each screen size.'],
+['Performance','Use pagination, deferred route loading, cached map layers, and server-side filtered queries. These reduce startup/browser cost but require careful cache invalidation.'],
+['Data correctness','Model individual graves and crypt faces separately from lots; link burial records to the precise place where possible. This increases data-model complexity but avoids ambiguous assignment.'],
+['Maintainability','Use a Flutter/Supabase client-server boundary and Edge Functions for privileged tasks. This is simpler than maintaining a custom server but creates a managed-platform dependency.'],
+])
+heading(doc,'7. Design patterns in the code',2)
+table(doc,['Pattern','Use in GeoGrave'],[
+['Provider/state management','Riverpod providers expose authenticated Supabase client and state changes to the widget tree.'],
+['Facade/service layer','Services such as visitor map data, GPS tracking, audit logging, and admin ownership isolate backend/map details from screens.'],
+['Strategy through role mapping','Role normalization and role-to-home mapping select a portal while keeping route-guard logic centralized.'],
+['Observer/event subscription','Supabase Realtime subscriptions refresh operational analytics after monitored tables change.'],
+['Adapter','Map/lot formatting and geometry utilities convert database fields and GeoJSON-like data into UI-ready representations.'],
+])
 
 heading(doc,'Part II. System Integration',1)
 heading(doc,'1. Integration diagram',2); doc.add_picture(str(INTEGRATION),width=Inches(6.45)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
@@ -180,7 +204,15 @@ table(doc,['Connected components','Method','Data format','Purpose'],[
 ['Flutter client ↔ map/location services','HTTPS map tiles and device/browser permission APIs','Raster tiles, coordinates','Render cemetery geography and show location-aware routing.'],
 ['Vercel ↔ Flutter build output','Static deployment over HTTPS','HTML, JS, assets','Host the web client and route single-page application paths to index.html.'],
 ], [1.55,1.25,1.3,2.35])
-heading(doc,'3. Integration problems and resolutions',2)
+heading(doc,'3. Service contract and data rules',2)
+table(doc,['Operation','Caller and contract','Validation/result'],[
+['Public registration','Unauthenticated Flutter client calls public-register with JSON fullName, email, password, and role.','Function validates required values and returns an account/profile outcome without exposing service credentials.'],
+['Admin user management','Administrator calls admin-user-management with list, create, update, or recover_profile action JSON.','Function verifies an administrator profile before using privileged Auth administration.'],
+['Operational CRUD','Authenticated Flutter client uses Supabase SDK table operations for cemetery lots, burials, informants, ownerships, requests, and logs.','Database keys/relationships and policies constrain allowed operations.'],
+['Payment receipt','Lot owner submits a request containing ownership reference, amount, date, notes, and receipt URL/path.','Administrator approves/rejects; approval creates transaction history and completes the ownership payment state.'],
+['Realtime reports','Admin analytics subscribes to monitored table changes.','Postgres change event requests a refreshed report dataset after a short debounce.'],
+])
+heading(doc,'4. Integration problems and resolutions',2)
 table(doc,['Problem','Resolution'],[
 ['Public profiles and Auth accounts can differ','Admin user-management function merges directory profiles with Auth-only identities and paginates the combined result.'],
 ['Large user/informant lists cause slow UI','Pagination is used; informant search is submitted to the database before the page is fetched.'],
@@ -192,7 +224,16 @@ table(doc,['Problem','Resolution'],[
 heading(doc,'Part III. System Testing',1)
 heading(doc,'1. Test plan',2)
 para(doc,'The test environment is Flutter web/widget test tooling with the project test suite, the Supabase production project for integration behavior, and the Vercel-hosted web application for deployment checks. Unit tests cover domain utilities such as crypt labels, route roles, map geometry, pagination helpers, analytics, and status rules. Widget tests cover navigation, forms, login error treatment, keyboard behavior, map interaction, logout reachability, and responsive layouts. Integration/system checks validate Supabase authentication, role routing, CRUD workflows, Edge Functions, storage-backed receipt flow, realtime report refresh, and the production HTTPS route.')
-heading(doc,'2. System Test Log Sheet',2)
+heading(doc,'2. Integration coverage',2)
+table(doc,['Integration point','Coverage method','Evidence to retain'],[
+['Auth and role routing','Widget/system sign-in and route guard tests for all supported roles.','Test output, login screenshot, role portal screenshots.'],
+['Supabase database','Manual CRUD walkthrough for lots, burials, informants, ownership, and visitor logs.','Synthetic test-record screenshots and audit/log evidence.'],
+['Edge Functions','Function invocation through registration and user-management screens.','Function deployment dashboard and successful action result.'],
+['Storage and payments','Owner upload and admin review with a synthetic receipt.','Receipt request/review screenshots; generated transaction row.'],
+['Map and GPS','Widget tests plus browser permission walkthrough.','Map search/selected-lot screenshot and permission outcome.'],
+['Vercel deployment','HTTPS and deep-link checks against production URL.','Browser address bar/live route screenshot and HTTP check.'],
+])
+heading(doc,'3. System Test Log Sheet',2)
 tests=[
 ['TC-01','Authentication','System','Valid login','Sign in as each supported role','Valid email/password','Session starts and role portal opens','PASSED','Automated and manual route checks','Retest after release'],
 ['TC-02','Authentication','System','Invalid login','Enter invalid credentials','Bad credentials','Actionable error without raw backend details','PASSED','Covered by sign-in error tests',''],
@@ -211,8 +252,19 @@ tests=[
 ['TC-15','Security','System','Unauthorized portal','Navigate to restricted route','Visitor session to /admin','Router redirects to permitted portal','PASSED','Role app and router tests',''],
 ]
 table(doc,['Test Case ID','Module','Type','Scenario','Test Case','Input','Expected Output','Status','Solution','Remarks'],tests,[.5,.6,.55,.75,.95,.65,1.0,.55,.8,.65])
-heading(doc,'3. Test summary',2)
+heading(doc,'4. Test summary',2)
 para(doc,'The Flutter test run on 5 December 2026 recorded 90 passing checks and 5 failing checks. The failures are widget-test expectations around visitor logout placement and visitor-route messaging, not unhandled test-run crashes. These cases remain documented as failed until the UI/test expectations are aligned and the suite is rerun. Manual production checks remain necessary for database policies, upload behavior, realtime propagation, and full role workflows.')
+table(doc,['Test type','Status at documented run','Interpretation'],[
+['Unit and utility tests','Passing coverage included crypt slots, roles, map geometry, analytics, batch labels, GPS and logout services.','Core pure logic is exercised in isolation.'],
+['Widget tests','Most passing; five failures reported by the full suite.','Failures must be fixed/retested before final sign-off.'],
+['Integration/system checks','Structured manual checks listed in the log.','Requires capture with synthetic records/accounts; do not claim passed until completed.'],
+])
+heading(doc,'5. Test Log Sign-off',2)
+signoff = doc.add_table(rows=3, cols=3); signoff.alignment = WD_TABLE_ALIGNMENT.CENTER
+for i, role in enumerate(['Prepared by\nSystem Analyst','Conducted by\nProgrammer/QA Tester','Validated by\nIT411 Instructor']):
+    set_cell(signoff.rows[0].cells[i], '\n\n\n____________________________\n'+role)
+for cell in signoff.rows[0].cells: cell.width=Inches(2.15)
+doc.add_paragraph()
 
 heading(doc,'Part IV. Deployment and Operational Readiness',1)
 heading(doc,'1. Deployment status',2)
@@ -232,6 +284,16 @@ table(doc,['Role','Test email','Purpose'],[['Administrator','[admin test email]'
 heading(doc,'Appendix B. Key Screenshots Checklist',1)
 for item in ['Administrator dashboard and reports','User management with paginated role filter','Burial record form and crypt-face preselection','Visitor map, lot details, and inquiry action','Lot-owner dashboard and receipt submission','Gate-officer check-in/QR workflow','Vercel live URL in browser and Supabase dashboard or function deployment']:
     bullet(doc,'[Insert screenshot] '+item)
+heading(doc,'Appendix C. Test Evidence and Repeat Procedure',1)
+para(doc,'Use only synthetic accounts and non-production test records when collecting evidence. Do not store passwords in this document or in the repository. Before final submission, replace all bracketed title-page values, complete manual rows in the test log, insert screenshots, and rerun the full automated suite after each correction.')
+table(doc,['Step','Command or action','Expected evidence'],[
+['1','flutter test --reporter compact','A saved console log showing total passing/failing checks.'],
+['2','flutter analyze','No unresolved analyzer errors for changed production files.'],
+['3','Open https://geograve-ph.vercel.app','HTTPS loads and known deep links open the Flutter single-page app.'],
+['4','Sign in with each synthetic role','Correct home portal and restricted route behavior.'],
+['5','Run the manual log rows','Screenshots and audit rows for CRUD, payment, map, and reporting flows.'],
+['6','Export final PDF','A4 layout, page numbers, complete test log, signature lines, screenshots, and correct LMS filename.'],
+])
 
 doc.save(DOCX)
 print(DOCX)
