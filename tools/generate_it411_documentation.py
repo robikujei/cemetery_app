@@ -43,7 +43,9 @@ def diagram(path, title, columns, arrows):
             mx=(p1[0]+p2[0])//2; my=(p1[1]+p2[1])//2-30
             d.rounded_rectangle((mx-60,my-5,mx+60,my+23),radius=6,fill='white')
             d.text((mx-52,my),label,fill='#365343',font=font(15,True))
-    img.save(path)
+    # Remove unused canvas margin so the diagram remains legible when fitted
+    # to the report's A4 text width.
+    img.crop((20, 15, 1650, 985)).save(path)
 
 diagram(ARCH, 'GeoGrave System Architecture', [
     (60,250,270,160,'Users\nVisitors, Owners, Staff','#eaf4e7'),
@@ -58,20 +60,70 @@ diagram(ARCH, 'GeoGrave System Architecture', [
     ('Flutter Web Application\nUI, Routing, State\nMaps and Reports','Vercel\nHTTPS hosting','deploy'),
 ])
 
-diagram(INTEGRATION, 'GeoGrave Integration Flow', [
-    (50,300,255,150,'Flutter Client\nAdmin, Visitor, Owner\nGate Officer','#d8ead5'),
-    (400,120,260,130,'Supabase Auth\nSign-in and roles','#e8eef8'),
-    (400,350,260,170,'PostgREST\nCemetery and account data','#e8eef8'),
-    (400,620,260,130,'Edge Functions\nRegistration and admin users','#e8eef8'),
-    (780,220,295,170,'Supabase Storage\nReceipt uploads','#e8eef8'),
-    (1190,300,320,150,'Realtime\nRefresh dashboards and reports','#e8eef8'),
-], [
-    ('Flutter Client\nAdmin, Visitor, Owner\nGate Officer','Supabase Auth\nSign-in and roles','JWT'),
-    ('Flutter Client\nAdmin, Visitor, Owner\nGate Officer','PostgREST\nCemetery and account data','JSON'),
-    ('Flutter Client\nAdmin, Visitor, Owner\nGate Officer','Edge Functions\nRegistration and admin users','HTTPS JSON'),
-    ('PostgREST\nCemetery and account data','Supabase Storage\nReceipt uploads','URL'),
-    ('PostgREST\nCemetery and account data','Realtime\nRefresh dashboards and reports','events'),
-])
+def integration_diagram(path):
+    w, h = 1800, 1140
+    img = Image.new('RGB', (w, h), 'white')
+    d = ImageDraw.Draw(img)
+    d.text((55, 32), 'GeoGrave Integration Diagram', fill='#173d27', font=font(42, True))
+    d.text((57, 85), 'Solid arrows are application data flows. Dashed arrows are external spatial and device inputs.', fill='#365343', font=font(20))
+    boxes = {}
+    def box(key, x, y, bw, bh, label, color, dashed=False):
+        boxes[key] = (x, y, bw, bh)
+        if dashed:
+            for offset in range(x, x+bw, 18):
+                d.line((offset,y,min(offset+10,x+bw),y),fill='#567363',width=3)
+                d.line((offset,y+bh,min(offset+10,x+bw),y+bh),fill='#567363',width=3)
+            for offset in range(y, y+bh, 18):
+                d.line((x,offset,x,min(offset+10,y+bh)),fill='#567363',width=3)
+                d.line((x+bw,offset,x+bw,min(offset+10,y+bh)),fill='#567363',width=3)
+        else:
+            d.rounded_rectangle((x,y,x+bw,y+bh),radius=22,fill=color,outline='#173d27',width=3)
+        lines=label.split('\n'); total=len(lines)*31; yy=y+(bh-total)//2
+        for line in lines:
+            bb=d.textbbox((0,0),line,font=font(22,True)); tw=bb[2]-bb[0]
+            d.text((x+(bw-tw)//2,yy),line,fill='#132018',font=font(22,True)); yy+=32
+    def arrow(a, b, label, dashed=False):
+        x,y,bw,bh=boxes[a]; x2,y2,bw2,bh2=boxes[b]
+        if x+bw <= x2:
+            p1=(x+bw,y+bh//2); p2=(x2,y2+bh2//2)
+        elif x2+bw2 <= x:
+            p1=(x,y+bh//2); p2=(x2+bw2,y2+bh2//2)
+        elif y+bh <= y2:
+            p1=(x+bw//2,y+bh); p2=(x2+bw2//2,y2)
+        else:
+            p1=(x+bw//2,y); p2=(x2+bw2//2,y2+bh2)
+        if dashed:
+            length=max(1,((p2[0]-p1[0])**2+(p2[1]-p1[1])**2)**.5); steps=int(length/16)
+            for i in range(0,steps,2):
+                a1=i/steps; a2=min(1,(i+1)/steps)
+                d.line((p1[0]+(p2[0]-p1[0])*a1,p1[1]+(p2[1]-p1[1])*a1,p1[0]+(p2[0]-p1[0])*a2,p1[1]+(p2[1]-p1[1])*a2),fill='#567363',width=4)
+        else: d.line((p1,p2),fill='#365343',width=4)
+        d.polygon([(p2[0],p2[1]),(p2[0]-15,p2[1]-9),(p2[0]-15,p2[1]+9)],fill='#365343')
+        mx=(p1[0]+p2[0])//2; my=(p1[1]+p2[1])//2-20
+        d.rounded_rectangle((mx-76,my-3,mx+76,my+21),radius=5,fill='white')
+        d.text((mx-68,my),label,fill='#365343',font=font(15,True))
+    box('users',45,400,250,165,'Users\nAdmin, Visitor,\nLot Owner, Gate Officer','#eaf4e7')
+    box('client',385,300,340,360,'Flutter client\nRole portals, search,\nmap, QR, GPS, reports','#d8ead5')
+    box('auth',865,130,300,140,'Supabase Auth\nHTTPS, JWT session','#e8eef8')
+    box('db',865,350,300,190,'PostgREST and PostgreSQL\nLots, graves, burials,\nownership, logs, reports','#e8eef8')
+    box('edge',865,650,300,140,'Edge Functions\nRegistration and admin users','#e8eef8')
+    box('storage',1300,260,320,135,'Supabase Storage\nReceipt file reference','#e8eef8')
+    box('realtime',1300,510,320,135,'Realtime\nPostgres change events','#e8eef8')
+    box('qgis',75,800,270,135,'QGIS and controlled import\nLots, paths, GeoJSON','#fff2ce',True)
+    box('osm',430,800,250,135,'OpenStreetMap tiles\nMap display','#fff2ce',True)
+    box('gps',760,850,250,100,'Device GPS/browser\nLocation permission','#fff2ce',True)
+    arrow('users','client','HTTPS')
+    arrow('client','auth','HTTPS + JWT')
+    arrow('client','db','HTTPS JSON')
+    arrow('client','edge','HTTPS JSON')
+    arrow('db','storage','receipt URL')
+    arrow('realtime','client','WebSocket')
+    arrow('qgis','db','GeoJSON',True)
+    arrow('osm','client','map tiles',True)
+    arrow('gps','client','coordinates',True)
+    img.save(path)
+
+integration_diagram(INTEGRATION)
 
 def shade(cell, color):
     tcPr=cell._tc.get_or_add_tcPr(); shd=OxmlElement('w:shd'); shd.set(qn('w:fill'),color); tcPr.append(shd)
