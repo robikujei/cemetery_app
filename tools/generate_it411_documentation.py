@@ -2,7 +2,7 @@ from pathlib import Path
 from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.section import WD_SECTION_START
+from docx.enum.section import WD_SECTION_START, WD_ORIENT
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -115,27 +115,28 @@ def page_number(section):
     fld=OxmlElement('w:fldSimple'); fld.set(qn('w:instr'),'PAGE'); footer._p.append(fld)
 
 doc=Document(); sec=doc.sections[0]
+sec.page_width=Inches(8.27); sec.page_height=Inches(11.69)
 sec.top_margin=sec.bottom_margin=sec.left_margin=sec.right_margin=Inches(1)
 for style in doc.styles:
     if not hasattr(style, 'font'):
         continue
     style.font.name='Arial'; style._element.rPr.rFonts.set(qn('w:eastAsia'),'Arial')
-doc.styles['Normal'].font.size=Pt(12); doc.styles['Normal'].paragraph_format.space_after=Pt(6)
+doc.styles['Normal'].font.size=Pt(12); doc.styles['Normal'].paragraph_format.space_after=Pt(6); doc.styles['Normal'].paragraph_format.line_spacing=1.5
 for name,size in [('Title',18),('Heading 1',15),('Heading 2',13),('Heading 3',12)]:
     doc.styles[name].font.name='Arial'; doc.styles[name].font.size=Pt(size); doc.styles[name].font.color.rgb=RGBColor(31,78,55)
 page_number(sec)
 
 # Title page
-for _ in range(5): doc.add_paragraph()
+for _ in range(4): doc.add_paragraph()
 p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('GeoGrave: A GIS-Based Cemetery Mapping and Burial Information System with Spatial Hotspot Analysis'); r.bold=True; r.font.size=Pt(18); r.font.name='Arial'
 p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('Capstone Integration Documentation'); r.font.size=Pt(16)
 doc.add_paragraph()
-for label,value in [('Submitted by','Rovic Jay M. Cueme\nRuby Jean V. Indig\nKaryl B. Gejapon'),('Institution','Institute of Computing, Davao del Norte State College'),('Section','[Section]'),('Instructor','[Instructor Name]'),('Course','IT411 Final Project'),('Date','December 2026')]:
+for label,value in [('Presented to','Institute of Computing\nDavao del Norte State College\nPanabo City, Davao del Norte'),('In partial fulfillment of','IT411 Final Project Requirement'),('Submitted by','Rovic Jay M. Cueme\nRuby Jean V. Indig\nKaryl B. Gejapon'),('Section','[Section]'),('Instructor','[Instructor Name]'),('Date','December 2026')]:
     p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.add_run(label+': ').bold=True; p.add_run(value)
 doc.add_page_break()
 
-heading(doc,'Table of Contents',1)
-for item in ['Project Overview','Part I. Software Architecture','Part II. System Integration','Part III. System Testing','Part IV. Deployment and Operational Readiness','Appendix A. Test Accounts','Appendix B. Key Screenshots Checklist','Appendix C. Test Evidence and Repeat Procedure']:
+heading(doc,'TABLE OF CONTENTS',1)
+for item in ['Project Overview','Part I. Software Architecture','1.1 Architecture of the Whole System','1.2 Architectural Views (4+1 View Model)','1.3 Architectural Style and Why It Fits','1.4 Quality Attributes and Trade-offs','1.5 Table of Components','1.6 Design Decisions','1.7 Design Patterns in the Code','Part II. System Integration','2.1 Integration Approach','2.2 Integration Diagram','2.3 Integration Points','2.4 Service Contract and API Design','2.5 Middleware and Event Patterns','2.6 Integration Challenges Addressed','2.7 Integration Problems Met and Solutions','Part III. System Testing','3.1 Test Plan','3.2 Integration Point Coverage','3.3 System Test Log Sheet','3.4 Test Summary','Part IV. Deployment','4.1 Deployment Status','4.2 Security Measures','4.3 Operational Readiness and Known Limits','Appendix A. Test Accounts','Appendix B. Screenshots of Key Screens','Appendix C. Test Evidence and How to Repeat It']:
     para(doc,item)
 doc.add_page_break()
 
@@ -151,11 +152,30 @@ table(doc,['Study objective','GeoGrave module or integration'],[
 ['Guide visitors through mapped paths','Map layers, entrance route fallback, GPS permission handling, and shortest-path navigation utilities.'],
 ])
 
-heading(doc,'Part I. Software Architecture',1)
-heading(doc,'1. Architecture diagram',2); doc.add_picture(str(ARCH),width=Inches(6.45)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
-heading(doc,'2. Architectural style',2)
+doc.add_page_break()
+heading(doc,'PART I. SOFTWARE ARCHITECTURE',1)
+heading(doc,'1.1 Architecture of the Whole System',2); doc.add_picture(str(ARCH),width=Inches(6.25)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
+para(doc,'Figure 1. GeoGrave system architecture: client layers, managed backend services, data stores, and external interfaces.')
+heading(doc,'1.2 Architectural Views (4+1 View Model)',2)
+table(doc,['View','What it shows in GeoGrave'],[
+['Logical','Four roles use a shared operational model: accounts, lots, graves, burial records, informants, ownerships, payments, visitor logs, reports, and audit records.'],
+['Process','A visitor searches or scans a grave, the client retrieves matching operational data, and a check-in/log record is written. A payment request follows owner upload, admin review, and transaction recording.'],
+['Development','The Flutter application is organized by screens, services, utilities, widgets, providers, and tests. Supabase functions isolate elevated account operations.'],
+['Physical','A browser loads the Flutter web bundle from Vercel and connects over HTTPS to the hosted Supabase project.'],
+['Scenarios','Role sign-in, visitor grave finding, crypt-face assignment, lot purchase/payment review, user management, reporting, and gate check-in tie the views together.'],
+])
+heading(doc,'1.3 Architectural Style and Why It Fits',2)
 para(doc,'GeoGrave uses a client-server, layered architecture. The Flutter client contains the presentation, navigation, state-management, GIS map, QR, reports, and role-specific screens. Supabase provides Auth, PostgREST, Storage, Realtime, and Edge Functions, while PostgreSQL provides the persistent spatial and operational data layer. This style fits the system because visitors, gate officers, lot owners, and administrators need one authoritative dataset while sensitive authorization and account operations remain centralized on the backend.')
-heading(doc,'3. Components',2)
+heading(doc,'1.4 Quality Attributes and Trade-offs',2)
+table(doc,['Quality attribute','Decision and trade-off'],[
+['Security and privacy','Use managed Auth, role routing, database constraints, protected Edge Functions, and audit records. This relies on correct Supabase policy/function configuration and secure environment administration.'],
+['Usability','Use dedicated portals and shared UI patterns for each role. Role-specific navigation reduces cognitive load but requires route and sidebar tests for each screen size.'],
+['Performance','Use pagination, deferred route loading, cached map layers, and server-side filtered queries. These reduce startup/browser cost but require careful cache invalidation.'],
+['Data correctness','Model individual graves and crypt faces separately from lots; link burial records to the precise place where possible. This increases data-model complexity but avoids ambiguous assignment.'],
+['Spatial accuracy','Use imported mapped lots/pathways and device GPS only during navigation. Guidance is approximate and depends on map alignment, mapped paths, permissions, and signal quality.'],
+['Maintainability','Use a Flutter/Supabase client-server boundary and Edge Functions for privileged tasks. This is simpler than maintaining a custom server but creates a managed-platform dependency.'],
+])
+heading(doc,'1.5 Table of Components',2)
 table(doc,['Component','Purpose','Technology'],[
 ['Flutter web client','Role-specific screens, forms, maps, reports, and responsive UI.','Flutter, Dart, Material UI'],
 ['Navigation and state','Route guards and role portal selection; state providers.','go_router, Riverpod'],
@@ -167,7 +187,7 @@ table(doc,['Component','Purpose','Technology'],[
 ['Live refresh','Refreshes reports and admin monitoring after data changes.','Supabase Realtime'],
 ['Hosting','Serves the compiled Flutter web application over HTTPS.','Vercel'],
 ], [1.35,2.8,2.3])
-heading(doc,'4. Design decisions',2)
+heading(doc,'1.6 Design Decisions',2)
 table(doc,['Decision','Reason'],[
 ['Role-based portal routing','Separates administrator, visitor, lot-owner, and gate-officer tasks and prevents users from entering an unauthorized portal.'],
 ['Supabase as integrated backend','Provides managed authentication, database access, file storage, realtime events, and edge execution without separate custom servers.'],
@@ -176,7 +196,7 @@ table(doc,['Decision','Reason'],[
 ['Paginated server-side lists','User and informant data are loaded in pages to reduce browser CPU and avoid loading thousands of rows at once.'],
 ['Receipt-review payments','Lot owners submit a receipt and an administrator approves or rejects it, maintaining an accountable single-payment flow.'],
 ])
-heading(doc,'5. Architectural views and scenarios',2)
+heading(doc,'Supporting architectural scenarios',3)
 table(doc,['View','What it shows in GeoGrave'],[
 ['Logical','Four roles use a shared operational model: accounts, lots, graves, burial records, informants, ownerships, payments, visitor logs, reports, and audit records.'],
 ['Process','A visitor searches or scans a grave, the client retrieves matching operational data, and a check-in/log record is written. A payment request follows owner upload, admin review, and transaction recording.'],
@@ -184,7 +204,7 @@ table(doc,['View','What it shows in GeoGrave'],[
 ['Physical','A browser loads the Flutter web bundle from Vercel and connects over HTTPS to the hosted Supabase project.'],
 ['Scenarios','Role sign-in, visitor grave finding, crypt-face assignment, lot purchase/payment review, user management, reporting, and gate check-in tie the views together.'],
 ])
-heading(doc,'6. Quality attributes and trade-offs',2)
+heading(doc,'Design trade-off rationale',3)
 table(doc,['Quality attribute','Decision and trade-off'],[
 ['Security and privacy','Use managed Auth, role routing, database constraints, protected Edge Functions, and audit records. This relies on correct Supabase policy/function configuration and secure environment administration.'],
 ['Usability','Use dedicated portals and shared UI patterns for each role. Role-specific navigation reduces cognitive load but requires route and sidebar tests for each screen size.'],
@@ -193,7 +213,7 @@ table(doc,['Quality attribute','Decision and trade-off'],[
 ['Spatial accuracy','Use imported mapped lots/pathways and device GPS only during navigation. Guidance is approximate and depends on map alignment, mapped paths, permissions, and signal quality.'],
 ['Maintainability','Use a Flutter/Supabase client-server boundary and Edge Functions for privileged tasks. This is simpler than maintaining a custom server but creates a managed-platform dependency.'],
 ])
-heading(doc,'7. Design patterns in the code',2)
+heading(doc,'1.7 Design Patterns in the Code',2)
 table(doc,['Pattern','Use in GeoGrave'],[
 ['Provider/state management','Riverpod providers expose authenticated Supabase client and state changes to the widget tree.'],
 ['Facade/service layer','Services such as visitor map data, GPS tracking, audit logging, and admin ownership isolate backend/map details from screens.'],
@@ -203,9 +223,13 @@ table(doc,['Pattern','Use in GeoGrave'],[
 ['Algorithmic services','DBSCAN groups spatial burial locations for hotspot analysis; route utilities provide shortest-path navigation across mapped path nodes and edges.'],
 ])
 
-heading(doc,'Part II. System Integration',1)
-heading(doc,'1. Integration diagram',2); doc.add_picture(str(INTEGRATION),width=Inches(6.45)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
-heading(doc,'2. Integration points',2)
+doc.add_page_break()
+heading(doc,'PART II. SYSTEM INTEGRATION',1)
+heading(doc,'2.1 Integration Approach',2)
+para(doc,'GeoGrave uses API-based integration between the Flutter application and managed Supabase services. Structured JSON calls are used for account and operational data; edge functions are used where privileged server-side action is required; Storage holds receipt references; Realtime communicates database changes; and imported GIS data supplies the geometry used by the map. A message broker was not adopted because the client and managed platform services do not need a separate enterprise bus for the documented workflows.')
+heading(doc,'2.2 Integration Diagram',2); doc.add_picture(str(INTEGRATION),width=Inches(6.25)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
+para(doc,'Figure 2. GeoGrave integration flow: client requests, managed service calls, data storage, and change notifications.')
+heading(doc,'2.3 Integration Points',2)
 table(doc,['Connected components','Method','Data format','Purpose'],[
 ['Flutter client ↔ Supabase Auth','Supabase Flutter SDK over HTTPS','JWT, JSON','Register, sign in, recover password, establish session.'],
 ['Flutter client ↔ PostgreSQL','PostgREST via Supabase SDK','JSON','Create/read/update operational records under row-level policy rules.'],
@@ -216,7 +240,7 @@ table(doc,['Connected components','Method','Data format','Purpose'],[
 ['QGIS/import data ↔ cemetery map','Controlled import and mapped feature data','GeoJSON, coordinates, attributes','Bring verified lots, blocks, pathways, map features, and labels into the operational map.'],
 ['Vercel ↔ Flutter build output','Static deployment over HTTPS','HTML, JS, assets','Host the web client and route single-page application paths to index.html.'],
 ], [1.55,1.25,1.3,2.35])
-heading(doc,'3. Service contract and data rules',2)
+heading(doc,'2.4 Service Contract and API Design',2)
 table(doc,['Operation','Caller and contract','Validation/result'],[
 ['Public registration','Unauthenticated Flutter client calls public-register with JSON fullName, email, password, and role.','Function validates required values and returns an account/profile outcome without exposing service credentials.'],
 ['Admin user management','Administrator calls admin-user-management with list, create, update, or recover_profile action JSON.','Function verifies an administrator profile before using privileged Auth administration.'],
@@ -224,7 +248,16 @@ table(doc,['Operation','Caller and contract','Validation/result'],[
 ['Payment receipt','Lot owner submits a request containing ownership reference, amount, date, notes, and receipt URL/path.','Administrator approves/rejects; approval creates transaction history and completes the ownership payment state.'],
 ['Realtime reports','Admin analytics subscribes to monitored table changes.','Postgres change event requests a refreshed report dataset after a short debounce.'],
 ])
-heading(doc,'4. Integration problems and resolutions',2)
+heading(doc,'2.5 Middleware and Event Patterns',2)
+table(doc,['Pattern','Use in GeoGrave'],[
+['Route guard','GoRouter inspects authenticated session and resolved role before allowing a portal route.'],
+['Client SDK abstraction','Supabase Flutter SDK provides Auth, PostgREST, Storage, function invocation, and Realtime access through one client.'],
+['Realtime observer','A report-monitoring channel observes changes to operational tables and debounces refreshes.'],
+['Edge-function authorization boundary','The admin-user-management function verifies admin context before performing service-level account operations.'],
+])
+heading(doc,'2.6 Integration Challenges Addressed',2)
+para(doc,'The project faced the practical challenge of reconciling imported cemetery data with current Auth accounts, spatial mapping, account roles, payment-review flow, and map status. The integration design keeps imported public profiles available without creating duplicate portal identities, keeps QGIS as the controlled source for new geometry, and uses exact grave/crypt selection for burial assignment.')
+heading(doc,'2.7 Integration Problems Met and Solutions',2)
 table(doc,['Problem','Resolution'],[
 ['Public profiles and Auth accounts can differ','Admin user-management function merges directory profiles with Auth-only identities and paginates the combined result.'],
 ['Large user/informant lists cause slow UI','Pagination is used; informant search is submitted to the database before the page is fetched.'],
@@ -235,10 +268,11 @@ table(doc,['Problem','Resolution'],[
 ['Spatial results depend on mapped data quality','Hotspot analysis excludes records with missing geography and documents that DBSCAN clusters are exploratory operational indicators, not significance tests.'],
 ])
 
-heading(doc,'Part III. System Testing',1)
-heading(doc,'1. Test plan',2)
+doc.add_page_break()
+heading(doc,'PART III. SYSTEM TESTING',1)
+heading(doc,'3.1 Test Plan',2)
 para(doc,'The test environment is Flutter web/widget test tooling with the project test suite, the Supabase production project for integration behavior, and the Vercel-hosted web application for deployment checks. Unit tests cover domain utilities such as crypt labels, route roles, map geometry, pagination helpers, analytics, and status rules. Widget tests cover navigation, forms, login error treatment, keyboard behavior, map interaction, logout reachability, and responsive layouts. Integration/system checks validate Supabase authentication, role routing, CRUD workflows, Edge Functions, storage-backed receipt flow, realtime report refresh, and the production HTTPS route.')
-heading(doc,'2. Integration coverage',2)
+heading(doc,'3.2 Integration Point Coverage',2)
 table(doc,['Integration point','Coverage method','Evidence to retain'],[
 ['Auth and role routing','Widget/system sign-in and route guard tests for all supported roles.','Test output, login screenshot, role portal screenshots.'],
 ['Supabase database','Manual CRUD walkthrough for lots, burials, informants, ownership, and visitor logs.','Synthetic test-record screenshots and audit/log evidence.'],
@@ -248,7 +282,12 @@ table(doc,['Integration point','Coverage method','Evidence to retain'],[
 ['QGIS map import','Controlled import validation and administrator map review.','Imported lot/pathway count, selected feature, and map screenshot.'],
 ['Vercel deployment','HTTPS and deep-link checks against production URL.','Browser address bar/live route screenshot and HTTP check.'],
 ])
-heading(doc,'3. System Test Log Sheet',2)
+landscape = doc.add_section(WD_SECTION_START.NEW_PAGE)
+landscape.orientation = WD_ORIENT.LANDSCAPE
+landscape.page_width=Inches(11.69); landscape.page_height=Inches(8.27)
+landscape.top_margin=landscape.bottom_margin=Inches(.55); landscape.left_margin=landscape.right_margin=Inches(.45)
+page_number(landscape)
+heading(doc,'3.3 System Test Log Sheet',2)
 tests=[
 ['TC-01','Authentication','System','Valid login','Sign in as each supported role','Valid email/password','Session starts and role portal opens','PASSED','Automated and manual route checks','Retest after release'],
 ['TC-02','Authentication','System','Invalid login','Enter invalid credentials','Bad credentials','Actionable error without raw backend details','PASSED','Covered by sign-in error tests',''],
@@ -269,24 +308,30 @@ tests=[
 ['TC-17','Security','System','Unauthorized portal','Navigate to restricted route','Visitor session to /admin','Router redirects to permitted portal','PASSED','Role app and router tests',''],
 ]
 table(doc,['Test Case ID','Module','Type','Scenario','Test Case','Input','Expected Output','Status','Solution','Remarks'],tests,[.5,.6,.55,.75,.95,.65,1.0,.55,.8,.65])
-heading(doc,'4. Test summary',2)
+portrait = doc.add_section(WD_SECTION_START.NEW_PAGE)
+portrait.orientation = WD_ORIENT.PORTRAIT
+portrait.page_width=Inches(8.27); portrait.page_height=Inches(11.69)
+portrait.top_margin=portrait.bottom_margin=portrait.left_margin=portrait.right_margin=Inches(1)
+page_number(portrait)
+heading(doc,'3.4 Test Summary',2)
 para(doc,'The Flutter test run on 5 December 2026 recorded 90 passing checks and 5 failing checks. The failures are widget-test expectations around visitor logout placement and visitor-route messaging, not unhandled test-run crashes. These cases remain documented as failed until the UI/test expectations are aligned and the suite is rerun. Manual production checks remain necessary for database policies, upload behavior, realtime propagation, QGIS import verification, GPS route quality, and full role workflows.')
 table(doc,['Test type','Status at documented run','Interpretation'],[
 ['Unit and utility tests','Passing coverage included crypt slots, roles, map geometry, analytics, batch labels, GPS and logout services.','Core pure logic is exercised in isolation.'],
 ['Widget tests','Most passing; five failures reported by the full suite.','Failures must be fixed/retested before final sign-off.'],
 ['Integration/system checks','Structured manual checks listed in the log.','Requires capture with synthetic records/accounts; do not claim passed until completed.'],
 ])
-heading(doc,'5. Test Log Sign-off',2)
+heading(doc,'Test Log Sign-off',3)
 signoff = doc.add_table(rows=3, cols=3); signoff.alignment = WD_TABLE_ALIGNMENT.CENTER
 for i, role in enumerate(['Prepared by\nSystem Analyst','Conducted by\nProgrammer/QA Tester','Validated by\nIT411 Instructor']):
     set_cell(signoff.rows[0].cells[i], '\n\n\n____________________________\n'+role)
 for cell in signoff.rows[0].cells: cell.width=Inches(2.15)
 doc.add_paragraph()
 
-heading(doc,'Part IV. Deployment and Operational Readiness',1)
-heading(doc,'1. Deployment status',2)
+doc.add_page_break()
+heading(doc,'PART IV. DEPLOYMENT',1)
+heading(doc,'4.1 Deployment Status',2)
 para(doc,'The production web application is hosted on Vercel at https://geograve-ph.vercel.app. The static Flutter web build is deployed to Vercel and configured with a single-page application rewrite to index.html. The backend is a hosted Supabase project used by the deployed client. QGIS remains an external preparation tool for new map polygons and spatial-data updates before controlled import into GeoGrave.')
-heading(doc,'2. Security measures',2)
+heading(doc,'4.2 Security Measures',2)
 table(doc,['Measure','Implementation'],[
 ['Transport security','Vercel serves the production application over HTTPS; Supabase SDK and Edge Function calls use HTTPS.'],
 ['Authentication and authorization','Supabase Auth issues sessions. GoRouter checks session state and routes users only to role-appropriate portals.'],
@@ -296,13 +341,21 @@ table(doc,['Measure','Implementation'],[
 ['Location privacy','GPS access is permission-based and is used for active visitor navigation; route guidance falls back to the entrance when a usable location is unavailable.'],
 ['Auditability','Audit-log records capture operational actions, affected entities, and actor context.'],
 ])
-heading(doc,'Appendix A. Test Accounts',1)
+heading(doc,'4.3 Operational Readiness and Known Limits',2)
+table(doc,['Area','Current readiness or limit'],[
+['Operational use','Role-based portals, record management, map display, reports, and hosted access are available through the deployed application.'],
+['Spatial maintenance','New lots/polygons remain dependent on verified QGIS/import preparation; operational users should not fabricate geometry in the app.'],
+['GPS and navigation','Guidance is approximate and limited to mapped paths and device permission/signal. Entrance fallback is used where a usable position is unavailable.'],
+['Payments','The implemented workflow is receipt submission and administrator approval. It is not a payment-gateway or automatic financial settlement integration.'],
+['Testing limit','The documented full test run has five remaining widget-test failures that require correction/retest before final sign-off.'],
+])
+heading(doc,'APPENDIX A. TEST ACCOUNTS',1)
 para(doc,'Do not include real passwords in the printed or uploaded report. Provide the instructor separately with approved non-production test credentials, then complete this table before submission.')
 table(doc,['Role','Test email','Purpose'],[['Administrator','[admin test email]','Manage records, maps, users, reports, payment review.'],['Visitor','[visitor test email]','Search graves, use map, log visit.'],['Lot owner','[owner test email]','View assigned lot and submit receipt request.'],['Gate officer','[gate test email]','Use QR/manual check-in workflow.']],[1.3,2.5,3.35])
-heading(doc,'Appendix B. Key Screenshots Checklist',1)
+heading(doc,'APPENDIX B. SCREENSHOTS OF KEY SCREENS',1)
 for item in ['Administrator dashboard and reports','User management with paginated role filter','Burial record form and crypt-face preselection','Visitor map, lot details, GPS permission state, and inquiry action','Lot-owner dashboard and receipt submission','Gate-officer check-in/QR workflow','Hotspot map with density legend and visitor calendar','QGIS-prepared map or controlled import evidence','Vercel live URL in browser and Supabase dashboard or function deployment']:
     bullet(doc,'[Insert screenshot] '+item)
-heading(doc,'Appendix C. Test Evidence and Repeat Procedure',1)
+heading(doc,'APPENDIX C. TEST EVIDENCE AND HOW TO REPEAT IT',1)
 para(doc,'Use only synthetic accounts and non-production test records when collecting evidence. Do not store passwords in this document or in the repository. Before final submission, replace all bracketed title-page values, complete manual rows in the test log, insert screenshots, and rerun the full automated suite after each correction.')
 table(doc,['Step','Command or action','Expected evidence'],[
 ['1','flutter test --reporter compact','A saved console log showing total passing/failing checks.'],

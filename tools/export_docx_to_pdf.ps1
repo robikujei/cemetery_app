@@ -5,10 +5,12 @@ param(
 
 $word = New-Object -ComObject Word.Application
 $word.Visible = $false
+$word.DisplayAlerts = 0
 try {
-  $document = $word.Documents.Open((Resolve-Path -LiteralPath $InputPath).Path)
-  $document.ExportAsFixedFormat($OutputPath, 17)
-  $document.Close()
+  $source = (Resolve-Path -LiteralPath $InputPath).Path
+  $document = $word.Documents.Open($source, $false, $true, $false)
+  $document.ExportAsFixedFormat($OutputPath, 17, $false)
+  $document.Close(0)
 } finally {
-  $word.Quit()
+  if ($word) { $word.Quit(0) }
 }
