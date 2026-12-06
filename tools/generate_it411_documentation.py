@@ -13,7 +13,7 @@ OUT = ROOT / 'capstone_documentation'
 OUT.mkdir(exist_ok=True)
 ARCH = OUT / 'architecture.png'
 INTEGRATION = OUT / 'integration.png'
-DOCX = OUT / 'IT411_FinalProject_Team_Placeholder.docx'
+DOCX = OUT / 'IT411_FinalProject_Cueme_Indig_Gejapon.docx'
 
 def font(size=22, bold=False):
     names = ['C:/Windows/Fonts/arialbd.ttf'] if bold else ['C:/Windows/Fonts/arial.ttf']
@@ -127,10 +127,10 @@ page_number(sec)
 
 # Title page
 for _ in range(5): doc.add_paragraph()
-p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('GeoGrave: Cemetery Management and Grave Finder'); r.bold=True; r.font.size=Pt(20); r.font.name='Arial'
+p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('GeoGrave: A GIS-Based Cemetery Mapping and Burial Information System with Spatial Hotspot Analysis'); r.bold=True; r.font.size=Pt(18); r.font.name='Arial'
 p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; r=p.add_run('Capstone Integration Documentation'); r.font.size=Pt(16)
 doc.add_paragraph()
-for label,value in [('Submitted by','[Group Members]'),('Section','[Section]'),('Instructor','[Instructor Name]'),('Course','IT411 Final Project'),('Date','December 2026')]:
+for label,value in [('Submitted by','Rovic Jay M. Cueme\nRuby Jean V. Indig\nKaryl B. Gejapon'),('Institution','Institute of Computing, Davao del Norte State College'),('Section','[Section]'),('Instructor','[Instructor Name]'),('Course','IT411 Final Project'),('Date','December 2026')]:
     p=doc.add_paragraph(); p.alignment=WD_ALIGN_PARAGRAPH.CENTER; p.add_run(label+': ').bold=True; p.add_run(value)
 doc.add_page_break()
 
@@ -140,13 +140,21 @@ for item in ['Project Overview','Part I. Software Architecture','Part II. System
 doc.add_page_break()
 
 heading(doc,'Project Overview',1)
-para(doc,'GeoGrave is a role-based web application for cemetery operations and grave finding. It centralizes cemetery lots, individual graves, burial records, shared informants, lot ownership, payments, visitor logs, and administrative reports. Visitors can find a deceased person or a mapped lot, use the cemetery map, and record a visit. Administrators manage operational records, map data, ownership, reporting, and system users. Lot owners can view their assigned lots and submit receipt-based payment requests, while gate officers use the check-in workflow.')
-para(doc,'The deployed web client is hosted on Vercel and uses Supabase for authentication, database access, storage, realtime updates, and secure server-side operations. The integration objective is to keep each role working on the same trusted dataset while limiting actions by role and maintaining an audit trail.')
+para(doc,'GeoGrave is a GIS-based cemetery mapping and burial information system designed for a selected public cemetery in Panabo City. It responds to the limitations of paper records and manual grave maps by connecting mapped cemetery lots and grave locations with burial records, lot ownership, visitor activity, and administrative reporting. The system provides one operational dataset for administrators, gate officers, lot owners, visitors, and families who need to locate graves.')
+para(doc,'The system integrates GIS mapping, searchable burial records, QR-based visitor logging, GPS-assisted route guidance along mapped walkways, lot occupancy monitoring, receipt-review payment requests, and spatial hotspot analysis. Visitors can search by deceased name, lot, block, or grave information; administrators manage cemetery data and reporting; gate officers record visits; and lot owners can view their assigned property and submit receipt evidence. The implementation uses a Flutter client, Supabase services, and Vercel hosting.')
+heading(doc,'Project objectives aligned to the implemented modules',2)
+table(doc,['Study objective','GeoGrave module or integration'],[
+['Centralize cemetery and spatial records','Supabase tables for users, cemetery lots, graves, burial records, informants, ownership, visitor logs, map features, pathways, reports, and audit logs.'],
+['Support grave search and visitor logging','Visitor search, QR flow, visitor logs, and gate-officer check-in workflow.'],
+['Monitor occupancy, ownership, and lot demand','Admin map/lot management, ownership records, fixed prices, dashboards, and reports.'],
+['Produce spatial and operational insights','DBSCAN burial-hotspot analysis, visitor calendar/trends, monthly ownership sales, CSV exports, and map-based reports.'],
+['Guide visitors through mapped paths','Map layers, entrance route fallback, GPS permission handling, and shortest-path navigation utilities.'],
+])
 
 heading(doc,'Part I. Software Architecture',1)
 heading(doc,'1. Architecture diagram',2); doc.add_picture(str(ARCH),width=Inches(6.45)); doc.paragraphs[-1].alignment=WD_ALIGN_PARAGRAPH.CENTER
 heading(doc,'2. Architectural style',2)
-para(doc,'GeoGrave uses a client-server, layered architecture. The Flutter web client contains presentation, navigation, state-management, map, and role-specific screens. Supabase provides the backend service layer through Auth, PostgREST, Storage, Realtime, and Edge Functions, while PostgreSQL provides the persistent data layer. This style fits the project because the same mobile-responsive client can serve several roles, while sensitive authorization and account operations remain centralized on the backend.')
+para(doc,'GeoGrave uses a client-server, layered architecture. The Flutter client contains the presentation, navigation, state-management, GIS map, QR, reports, and role-specific screens. Supabase provides Auth, PostgREST, Storage, Realtime, and Edge Functions, while PostgreSQL provides the persistent spatial and operational data layer. This style fits the system because visitors, gate officers, lot owners, and administrators need one authoritative dataset while sensitive authorization and account operations remain centralized on the backend.')
 heading(doc,'3. Components',2)
 table(doc,['Component','Purpose','Technology'],[
 ['Flutter web client','Role-specific screens, forms, maps, reports, and responsive UI.','Flutter, Dart, Material UI'],
@@ -164,6 +172,7 @@ table(doc,['Decision','Reason'],[
 ['Role-based portal routing','Separates administrator, visitor, lot-owner, and gate-officer tasks and prevents users from entering an unauthorized portal.'],
 ['Supabase as integrated backend','Provides managed authentication, database access, file storage, realtime events, and edge execution without separate custom servers.'],
 ['Map lots and individual graves','A lot can contain multiple grave slots, so a selected map lot can identify the specific grave or apartment crypt face.'],
+['GIS import boundary','Map polygons and new spatial geometry are maintained through QGIS/import processes instead of unrestricted in-app polygon creation.'],
 ['Paginated server-side lists','User and informant data are loaded in pages to reduce browser CPU and avoid loading thousands of rows at once.'],
 ['Receipt-review payments','Lot owners submit a receipt and an administrator approves or rejects it, maintaining an accountable single-payment flow.'],
 ])
@@ -181,6 +190,7 @@ table(doc,['Quality attribute','Decision and trade-off'],[
 ['Usability','Use dedicated portals and shared UI patterns for each role. Role-specific navigation reduces cognitive load but requires route and sidebar tests for each screen size.'],
 ['Performance','Use pagination, deferred route loading, cached map layers, and server-side filtered queries. These reduce startup/browser cost but require careful cache invalidation.'],
 ['Data correctness','Model individual graves and crypt faces separately from lots; link burial records to the precise place where possible. This increases data-model complexity but avoids ambiguous assignment.'],
+['Spatial accuracy','Use imported mapped lots/pathways and device GPS only during navigation. Guidance is approximate and depends on map alignment, mapped paths, permissions, and signal quality.'],
 ['Maintainability','Use a Flutter/Supabase client-server boundary and Edge Functions for privileged tasks. This is simpler than maintaining a custom server but creates a managed-platform dependency.'],
 ])
 heading(doc,'7. Design patterns in the code',2)
@@ -190,6 +200,7 @@ table(doc,['Pattern','Use in GeoGrave'],[
 ['Strategy through role mapping','Role normalization and role-to-home mapping select a portal while keeping route-guard logic centralized.'],
 ['Observer/event subscription','Supabase Realtime subscriptions refresh operational analytics after monitored tables change.'],
 ['Adapter','Map/lot formatting and geometry utilities convert database fields and GeoJSON-like data into UI-ready representations.'],
+['Algorithmic services','DBSCAN groups spatial burial locations for hotspot analysis; route utilities provide shortest-path navigation across mapped path nodes and edges.'],
 ])
 
 heading(doc,'Part II. System Integration',1)
@@ -202,6 +213,7 @@ table(doc,['Connected components','Method','Data format','Purpose'],[
 ['Flutter client ↔ Storage','Supabase Storage SDK','Binary file and URL','Attach and retrieve payment receipt references.'],
 ['Flutter client ↔ Realtime','WebSocket subscriptions','Postgres change events','Refresh reports and monitoring after operational changes.'],
 ['Flutter client ↔ map/location services','HTTPS map tiles and device/browser permission APIs','Raster tiles, coordinates','Render cemetery geography and show location-aware routing.'],
+['QGIS/import data ↔ cemetery map','Controlled import and mapped feature data','GeoJSON, coordinates, attributes','Bring verified lots, blocks, pathways, map features, and labels into the operational map.'],
 ['Vercel ↔ Flutter build output','Static deployment over HTTPS','HTML, JS, assets','Host the web client and route single-page application paths to index.html.'],
 ], [1.55,1.25,1.3,2.35])
 heading(doc,'3. Service contract and data rules',2)
@@ -219,6 +231,8 @@ table(doc,['Problem','Resolution'],[
 ['Crypt-grid action opened a separate editor','The selected crypt face is now passed into the existing Burial Records add workflow.'],
 ['Payment workflow implied installments','The receipt-review workflow was simplified to a single approved payment and reflected in owner and admin screens.'],
 ['Map status could be stale','The visitor map uses an effective status that prioritizes a linked burial when determining occupancy.'],
+['GPS may be denied or imprecise','The visitor flow retains an entrance-based route preview and provides a retryable location-permission state instead of claiming an exact visitor position.'],
+['Spatial results depend on mapped data quality','Hotspot analysis excludes records with missing geography and documents that DBSCAN clusters are exploratory operational indicators, not significance tests.'],
 ])
 
 heading(doc,'Part III. System Testing',1)
@@ -231,6 +245,7 @@ table(doc,['Integration point','Coverage method','Evidence to retain'],[
 ['Edge Functions','Function invocation through registration and user-management screens.','Function deployment dashboard and successful action result.'],
 ['Storage and payments','Owner upload and admin review with a synthetic receipt.','Receipt request/review screenshots; generated transaction row.'],
 ['Map and GPS','Widget tests plus browser permission walkthrough.','Map search/selected-lot screenshot and permission outcome.'],
+['QGIS map import','Controlled import validation and administrator map review.','Imported lot/pathway count, selected feature, and map screenshot.'],
 ['Vercel deployment','HTTPS and deep-link checks against production URL.','Browser address bar/live route screenshot and HTTP check.'],
 ])
 heading(doc,'3. System Test Log Sheet',2)
@@ -246,14 +261,16 @@ tests=[
 ['TC-09','Payments','Integration','Receipt review','Owner submits receipt; admin approves','Receipt and amount','Request status updates and transaction is recorded','MANUAL CHECK','Verify receipt storage/policy','Capture screenshot'],
 ['TC-10','Visitor map','System','Find available lot','Tap available lot','Available lot','Map detail shows inquiry action','PASSED','Effective availability status used',''],
 ['TC-11','Visitor map','Widget','Missing walking path','Start route with missing path','No route map data','Explicit no-route message','FAILED','Current test expectation does not match rendered UI','Fix message/widget then retest'],
-['TC-12','Visitor portal','Widget','Logout at desktop width','Open sidebar at 1280x900','Visitor session','Logout remains reachable','FAILED','Finder fails after current layout change','Adjust test/layout and retest'],
-['TC-13','Analytics','Unit','Monthly lot sales','Aggregate ownership start dates','Ownership records','Monthly totals exclude cancelled/rejected sales','PASSED','Analytics logic covered by report review',''],
-['TC-14','Reports','Integration','Realtime refresh','Change monitored record','Database update','Reports reload after event','MANUAL CHECK','Verify with admin session',''],
-['TC-15','Security','System','Unauthorized portal','Navigate to restricted route','Visitor session to /admin','Router redirects to permitted portal','PASSED','Role app and router tests',''],
+['TC-12','Visitor navigation','Widget','GPS denied/weak','Open navigation without usable location','Denied or low-accuracy location','Entrance fallback and retry option','PASSED','Covered by visitor start-route tests',''],
+['TC-13','Visitor portal','Widget','Logout at desktop width','Open sidebar at 1280x900','Visitor session','Logout remains reachable','FAILED','Finder fails after current layout change','Adjust test/layout and retest'],
+['TC-14','Analytics','Unit','DBSCAN burial hotspots','Cluster mapped burial coordinates','Mapped and isolated points','Clusters/noise calculated; missing geography excluded','PASSED','cemetery_analytics_test',''],
+['TC-15','Analytics','Unit','Monthly lot sales','Aggregate ownership start dates','Ownership records','Monthly totals exclude cancelled/rejected sales','PASSED','Analytics logic covered by report review',''],
+['TC-16','Reports','Integration','Realtime refresh','Change monitored record','Database update','Reports reload after event','MANUAL CHECK','Verify with admin session',''],
+['TC-17','Security','System','Unauthorized portal','Navigate to restricted route','Visitor session to /admin','Router redirects to permitted portal','PASSED','Role app and router tests',''],
 ]
 table(doc,['Test Case ID','Module','Type','Scenario','Test Case','Input','Expected Output','Status','Solution','Remarks'],tests,[.5,.6,.55,.75,.95,.65,1.0,.55,.8,.65])
 heading(doc,'4. Test summary',2)
-para(doc,'The Flutter test run on 5 December 2026 recorded 90 passing checks and 5 failing checks. The failures are widget-test expectations around visitor logout placement and visitor-route messaging, not unhandled test-run crashes. These cases remain documented as failed until the UI/test expectations are aligned and the suite is rerun. Manual production checks remain necessary for database policies, upload behavior, realtime propagation, and full role workflows.')
+para(doc,'The Flutter test run on 5 December 2026 recorded 90 passing checks and 5 failing checks. The failures are widget-test expectations around visitor logout placement and visitor-route messaging, not unhandled test-run crashes. These cases remain documented as failed until the UI/test expectations are aligned and the suite is rerun. Manual production checks remain necessary for database policies, upload behavior, realtime propagation, QGIS import verification, GPS route quality, and full role workflows.')
 table(doc,['Test type','Status at documented run','Interpretation'],[
 ['Unit and utility tests','Passing coverage included crypt slots, roles, map geometry, analytics, batch labels, GPS and logout services.','Core pure logic is exercised in isolation.'],
 ['Widget tests','Most passing; five failures reported by the full suite.','Failures must be fixed/retested before final sign-off.'],
@@ -268,7 +285,7 @@ doc.add_paragraph()
 
 heading(doc,'Part IV. Deployment and Operational Readiness',1)
 heading(doc,'1. Deployment status',2)
-para(doc,'The production web application is hosted on Vercel at https://geograve-ph.vercel.app. The static Flutter web build is deployed to Vercel and configured with a single-page application rewrite to index.html. The backend is a hosted Supabase project used by the deployed client.')
+para(doc,'The production web application is hosted on Vercel at https://geograve-ph.vercel.app. The static Flutter web build is deployed to Vercel and configured with a single-page application rewrite to index.html. The backend is a hosted Supabase project used by the deployed client. QGIS remains an external preparation tool for new map polygons and spatial-data updates before controlled import into GeoGrave.')
 heading(doc,'2. Security measures',2)
 table(doc,['Measure','Implementation'],[
 ['Transport security','Vercel serves the production application over HTTPS; Supabase SDK and Edge Function calls use HTTPS.'],
@@ -276,13 +293,14 @@ table(doc,['Measure','Implementation'],[
 ['Server-side privileged operations','Admin account actions use a secured Edge Function that verifies administrator access before using service capabilities.'],
 ['Input validation','Forms validate required data; Edge Functions normalize roles and validate required user fields and password length.'],
 ['Database constraints','Foreign keys, unique keys, and relationship tables protect record integrity; delete flows check linked burial records.'],
+['Location privacy','GPS access is permission-based and is used for active visitor navigation; route guidance falls back to the entrance when a usable location is unavailable.'],
 ['Auditability','Audit-log records capture operational actions, affected entities, and actor context.'],
 ])
 heading(doc,'Appendix A. Test Accounts',1)
 para(doc,'Do not include real passwords in the printed or uploaded report. Provide the instructor separately with approved non-production test credentials, then complete this table before submission.')
 table(doc,['Role','Test email','Purpose'],[['Administrator','[admin test email]','Manage records, maps, users, reports, payment review.'],['Visitor','[visitor test email]','Search graves, use map, log visit.'],['Lot owner','[owner test email]','View assigned lot and submit receipt request.'],['Gate officer','[gate test email]','Use QR/manual check-in workflow.']],[1.3,2.5,3.35])
 heading(doc,'Appendix B. Key Screenshots Checklist',1)
-for item in ['Administrator dashboard and reports','User management with paginated role filter','Burial record form and crypt-face preselection','Visitor map, lot details, and inquiry action','Lot-owner dashboard and receipt submission','Gate-officer check-in/QR workflow','Vercel live URL in browser and Supabase dashboard or function deployment']:
+for item in ['Administrator dashboard and reports','User management with paginated role filter','Burial record form and crypt-face preselection','Visitor map, lot details, GPS permission state, and inquiry action','Lot-owner dashboard and receipt submission','Gate-officer check-in/QR workflow','Hotspot map with density legend and visitor calendar','QGIS-prepared map or controlled import evidence','Vercel live URL in browser and Supabase dashboard or function deployment']:
     bullet(doc,'[Insert screenshot] '+item)
 heading(doc,'Appendix C. Test Evidence and Repeat Procedure',1)
 para(doc,'Use only synthetic accounts and non-production test records when collecting evidence. Do not store passwords in this document or in the repository. Before final submission, replace all bracketed title-page values, complete manual rows in the test log, insert screenshots, and rerun the full automated suite after each correction.')
